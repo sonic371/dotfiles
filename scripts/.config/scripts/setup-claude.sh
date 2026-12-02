@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # Claude Code on this PC: CLAUDE.md, memory and skills from the shared copy in MEGA
-# (~/MEGASync/Claude, the same one the phone uses), and the rules guard (guard-claude.sh).
+# (~/MEGASync/Claude, the same one the phone uses), the rules guard (guard-claude.sh) and the
+# rm guard (guard-rm.py).
 # Safe to re-run; run by setup.sh. Needs jq. Claude Code itself installs with:
 #   curl -fsSL https://claude.ai/install.sh | bash
 set -euo pipefail
 
 KNOW="$HOME/MEGASync/Claude"
 GUARD="$HOME/.config/scripts/guard-claude.sh"
+RMGUARD="$HOME/.config/scripts/guard-rm.py"   # deletes go to trash-put
 C="$HOME/.claude"
 S="$C/settings.json"
 mkdir -p "$C"
@@ -40,14 +42,17 @@ echo "==> Guard hook and shared memory in $S"
 # Merged into existing settings (never replaced); re-running doesn't duplicate anything.
 [ -f "$S" ] || echo '{}' > "$S"
 cp -p "$S" "$S.bak-setup"
-jq --arg mem "$MEM" --arg cmd "bash $GUARD" '
-    # Drop any earlier copy of our hook, so there is always exactly one.
+jq --arg mem "$MEM" --arg cmd "bash $GUARD" --arg rmcmd "python3 -I $RMGUARD" '
+    # Drop any earlier copy of our hooks (also the old ~/.claude/hooks/guard-rm.py entry),
+    # so there is always exactly one of each.
     .hooks.PreToolUse = ([(.hooks.PreToolUse // [])[]
-        | select(any(.hooks[]?; (.command // "") | endswith("/guard-claude.sh")) | not)]
+        | select(any(.hooks[]?; (.command // "") | test("/guard-claude\\.sh$|/guard-rm\\.py$")) | not)]
         + [{matcher: "Bash|Read",
-            hooks: [{type: "command", command: $cmd, timeout: 10, statusMessage: "Checking rules guard"}]}])
+            hooks: [{type: "command", command: $cmd, timeout: 10, statusMessage: "Checking rules guard"}]},
+           {matcher: "Bash",
+            hooks: [{type: "command", command: $rmcmd, timeout: 10, statusMessage: "Checking rm guard"}]}])
     # One memory for every folder and device (in MEGA), once it has synced.
     | if $mem != "" then .autoMemoryDirectory = $mem else . end
 ' "$S" > "$S.tmp"
 jq -e . "$S.tmp" >/dev/null && mv "$S.tmp" "$S"
-echo "Claude setup done. Test the guard: bash $(dirname "$GUARD")/test-guard-claude.sh"
+echo "Claude setup done. Test the guards: bash $(dirname "$GUARD")/test-guard-claude.sh; bash $(dirname "$GUARD")/test-guard-rm.sh"

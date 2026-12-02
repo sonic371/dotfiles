@@ -68,6 +68,9 @@ echo "==> Source trees in ~/.local/src/suckless"
 # st, dwm, dwmblocks-async and dmenu (sonic371 forks); skips any already cloned
 sh "$DOTS/scripts/.config/scripts/get_repos.sh"
 
+echo "==> Claude Code: shared CLAUDE.md/memory/skills from ~/MEGASync/Claude, rules guard"
+bash "$DOTS/scripts/.config/scripts/setup-claude.sh"
+
 echo "==> Login shell"
 [ "$(getent passwd "$USER" | cut -d: -f7)" = /usr/bin/zsh ] || chsh -s /usr/bin/zsh
 

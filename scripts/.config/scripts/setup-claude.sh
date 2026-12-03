@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Claude Code on this PC: CLAUDE.md, memory and skills from the shared copy in MEGA
 # (~/MEGASync/Claude, the same one the phone uses), the rules guard (guard-claude.sh) and the
-# rm guard (guard-rm.py).
+# rm guard (guard-rm.py), and a SessionStart hook that links skills added later on another device.
 # Safe to re-run; run by setup.sh. Needs jq. Claude Code itself installs with:
 #   curl -fsSL https://claude.ai/install.sh | bash
 set -euo pipefail
@@ -9,6 +9,7 @@ set -euo pipefail
 KNOW="$HOME/MEGASync/Claude"
 GUARD="$HOME/.config/scripts/guard-claude.sh"
 RMGUARD="$HOME/.config/scripts/guard-rm.py"   # deletes go to trash-put
+LINKS="$HOME/.config/scripts/link-claude-skills.sh"   # new shared skills, at session start
 C="$HOME/.claude"
 S="$C/settings.json"
 mkdir -p "$C"
@@ -42,7 +43,7 @@ echo "==> Guard hook and shared memory in $S"
 # Merged into existing settings (never replaced); re-running doesn't duplicate anything.
 [ -f "$S" ] || echo '{}' > "$S"
 cp -p "$S" "$S.bak-setup"
-jq --arg mem "$MEM" --arg cmd "bash $GUARD" --arg rmcmd "python3 -I $RMGUARD" '
+jq --arg mem "$MEM" --arg cmd "bash $GUARD" --arg rmcmd "python3 -I $RMGUARD" --arg lncmd "bash $LINKS" '
     # Drop any earlier copy of our hooks (also the old ~/.claude/hooks/guard-rm.py entry),
     # so there is always exactly one of each.
     .hooks.PreToolUse = ([(.hooks.PreToolUse // [])[]
@@ -51,6 +52,10 @@ jq --arg mem "$MEM" --arg cmd "bash $GUARD" --arg rmcmd "python3 -I $RMGUARD" '
             hooks: [{type: "command", command: $cmd, timeout: 10, statusMessage: "Checking rules guard"}]},
            {matcher: "Bash",
             hooks: [{type: "command", command: $rmcmd, timeout: 10, statusMessage: "Checking rm guard"}]}])
+    # Link skills made on another device (the loop above runs only when setup does).
+    | .hooks.SessionStart = ([(.hooks.SessionStart // [])[]
+        | select(any(.hooks[]?; (.command // "") | test("/link-claude-skills\\.sh$")) | not)]
+        + [{hooks: [{type: "command", command: $lncmd, timeout: 10}]}])
     # One memory for every folder and device (in MEGA), once it has synced.
     | if $mem != "" then .autoMemoryDirectory = $mem else . end
 ' "$S" > "$S.tmp"

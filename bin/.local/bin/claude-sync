@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# claude-sync [user@host]: share Claude's CLAUDE.md, memory and skills with a PC that has no
+# MEGA (default PC B, risu@archlinux). Run it on a PC that has MEGA (PC A), before and after
+# using Claude on the other PC. Over SSH (Tailscale), one connection, passphrase asked once.
+#   1. the other PC's newer files -> here     2. newer files here -> the other PC
+# Newest file wins (rsync --update; both clocks are NTP-synced). A replaced file's old copy
+# goes to ~/.cache/claude-sync/<time>/ on the machine where it was replaced, and is listed.
+# Deletes are never copied: delete a file on both PCs by hand, or it comes back.
+# Both sides use ~/MEGASync/Claude, so the dotfiles Claude scripts work unchanged there.
+set -euo pipefail
+
+HOST=${1:-risu@archlinux}
+DIR=MEGASync/Claude                       # relative to home, on both machines
+HERE="$HOME/$DIR"
+TS=$(date +%Y%m%d-%H%M%S)
+BAK=.cache/claude-sync/$TS                # relative to home, on both machines
+
+[ -f "$HERE/CLAUDE.md" ] || { echo "No $HERE/CLAUDE.md here: run this on a PC with MEGA." >&2; exit 1; }
+
+# One SSH connection for every step below (closed on exit), so the passphrase is asked once.
+SOCK=$(mktemp -u "${XDG_RUNTIME_DIR:-/tmp}/claude-sync.XXXXXX")
+ssh -M -f -N -o ControlPath="$SOCK" "$HOST"
+trap 'ssh -o ControlPath="$SOCK" -O exit "$HOST" 2>/dev/null' EXIT
+remote() { ssh -o ControlPath="$SOCK" "$HOST" "$@"; }
+RSYNC=(rsync -rlt --update --backup --out-format='%i %n' -e "ssh -o ControlPath=$SOCK")
+
+remote "mkdir -p $DIR"
+
+# Print what one rsync run did: new files, and replaced ones with where their old copy went.
+report() { # title, backup location
+    local out new=() rep=() line
+    out=$(cat)
+    while IFS= read -r line; do
+        case "$line" in
+            [\<\>]f+++++++++\ *) new+=("${line#* }") ;;
+            [\<\>]f*)            rep+=("${line#* }") ;;
+        esac
+    done <<<"$out"
+    if [ ${#new[@]} -eq 0 ] && [ ${#rep[@]} -eq 0 ]; then echo "$1: nothing newer"; return; fi
+    echo "$1:"
+    for f in "${new[@]}"; do echo "  new       $f"; done
+    for f in "${rep[@]}"; do echo "  replaced  $f   (old copy: $2/$f)"; done
+}
+
+"${RSYNC[@]}" --backup-dir="$HOME/$BAK" "$HOST:$DIR/" "$HERE/" | report "$HOST -> here" "~/$BAK"
+# --backup-dir is relative to the receiving folder: ../../ is the other PC's home.
+"${RSYNC[@]}" --backup-dir="../../$BAK" "$HERE/" "$HOST:$DIR/" | report "here -> $HOST" "$HOST:~/$BAK"

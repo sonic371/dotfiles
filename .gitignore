@@ -8,4 +8,5 @@ bin/.local/bin/swival
 bin/.local/bin/obsidian
 agy*
 *.wants/
-claude*
+bin/.local/bin/claude
+claude-code-url-handler.desktop

@@ -2,7 +2,7 @@
 Description=Change wallpaper every minute
 
 [Timer]
-OnStartupSec=1min
+OnStartupSec=10s
 OnUnitActiveSec=1min
 
 [Install]

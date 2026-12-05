@@ -50,7 +50,8 @@ case "$tool" in
         # git: commit/push need the user's go-ahead: their latest message says "commit"
         # (for git commit) / "push" (for git push).
         for verb in commit push; do
-            grep -qE "${B}git[^|;&]*[[:space:]]$verb$E" <<<"$cmd" || continue
+            # git as a whole word (not github.com/... in some text) then the verb as a word.
+            grep -qE "${B}git[[:space:]]([^|;&]*[[:space:]])?$verb$E" <<<"$cmd" || continue
             user_asked "$verb" ||
                 decide deny "git $verb: only after the user tried the change and asked for it (their latest message doesn't say \"$verb\")"
         done

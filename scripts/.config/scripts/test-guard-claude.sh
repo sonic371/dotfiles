@@ -28,6 +28,10 @@ t deny Bash 'cd ~/repos/stocktools && git add -A && git commit -m x'
 t deny Bash 'git -C ~/dotfiles push'
 t pass Bash 'git status --short && git diff --stat'
 t pass Bash 'git log --oneline -5'
+t deny Bash '/usr/bin/git -C ~/x commit -m y'
+t deny Bash "tmux send-keys -t 0:3 'git push' Enter"
+t pass Bash 'echo "copied from github.com/mattpocock/skills at commit f72828b" > SOURCE.md'
+t pass Bash 'gh api repos/x/y/commits/main'
 echo "== git when the user asked"
 said 'Works now, commit it please'
 t pass Bash 'git add -A && git commit -m x'

@@ -48,6 +48,8 @@ echo "==> System packages"
 # Copied rather than symlinked so they don't depend on /home being mounted
 sudo cp -r --no-preserve=ownership "$DOTS/xorg-conf/etc/." /etc/
 sudo cp -r --no-preserve=ownership "$DOTS/systemd-system/etc/." /etc/
+sudo cp -r --no-preserve=ownership "$DOTS/sshd/etc/." /etc/   # keys only, see the file
+sudo sshd -t && sudo systemctl try-reload-or-restart sshd.service
 sudo systemctl daemon-reload
 sudo systemctl enable auto-cpufreq.service disable-mic-led.service
 

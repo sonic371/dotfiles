@@ -2,7 +2,7 @@
 Type=Application
 Name=Onboard
 Comment=On-screen keyboard (注音 / English)
-Exec=/home/risu/.local/bin/onboard-chrome-only --startup-delay=2.0
+Exec=/home/risu/.local/libexec/onboard-chrome-only --startup-delay=2.0
 Icon=onboard
 X-GNOME-Autostart-enabled=true
 X-GNOME-AutoRestart=true

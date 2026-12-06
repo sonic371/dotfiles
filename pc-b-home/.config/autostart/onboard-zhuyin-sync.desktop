@@ -1,5 +1,5 @@
 [Desktop Entry]
 Type=Application
 Name=Onboard 注音 sync
-Exec=/home/risu/.local/bin/onboard-zhuyin-sync Compact
+Exec=/home/risu/.local/libexec/onboard-zhuyin-sync Compact
 X-GNOME-Autostart-enabled=true

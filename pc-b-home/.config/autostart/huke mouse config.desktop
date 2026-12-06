@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Exec=/home/risu/.local/bin/huke-mouse-config-loop
+Exec=/home/risu/.local/libexec/huke-mouse-config-loop
 X-GNOME-Autostart-enabled=true
 NoDisplay=false
 Hidden=false

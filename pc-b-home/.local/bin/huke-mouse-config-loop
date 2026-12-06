@@ -1,0 +1,22 @@
+#!/bin/bash
+
+# Cinnamon applies its global mouse settings to every pointer; keep the HUKE T3 Pro at its own speed and scroll direction.
+# Over Bluetooth it shows up as "HUKE T3 Pro ..."; over USB it reports an Apple ID and shows up as "HID 05ac:0265 ...".
+SPEED=0
+NATURAL_SCROLL=1
+
+while true; do
+    xinput list |
+        grep -E "(HUKE T3 Pro|HID 05ac:0265).*slave.*pointer" |
+        grep -o 'id=[0-9]*' |
+        cut -d= -f2 |
+        while read -r id; do
+            props=$(xinput list-props "$id")
+            grep -q "libinput Accel Speed" <<<"$props" &&
+                xinput set-prop "$id" "libinput Accel Speed" "$SPEED"
+            grep -q "libinput Natural Scrolling Enabled" <<<"$props" &&
+                xinput set-prop "$id" "libinput Natural Scrolling Enabled" "$NATURAL_SCROLL"
+        done
+
+    sleep 5
+done

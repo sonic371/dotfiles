@@ -32,11 +32,14 @@ if [ "${#aur_pkgs[@]}" -gt 0 ]; then
 fi
 
 echo "==> Stow home packages"
-# Packages containing etc/ belong under / and are handled below
+# Packages containing etc/ belong under / and are handled below;
+# pc-b-* packages are PC B only, also handled below
 home_pkgs=()
 for p in "$DOTS"/*/; do
     p=${p%/}
-    [ -d "$p/etc" ] || home_pkgs+=("${p##*/}")
+    [ -d "$p/etc" ] && continue
+    case ${p##*/} in pc-b-*) continue ;; esac
+    home_pkgs+=("${p##*/}")
 done
 # Move aside the skeleton .bashrc a new account gets, or stow aborts
 if [ -f "$HOME/.bashrc" ] && [ ! -L "$HOME/.bashrc" ]; then
@@ -50,8 +53,39 @@ sudo cp -r --no-preserve=ownership "$DOTS/xorg-conf/etc/." /etc/
 sudo cp -r --no-preserve=ownership "$DOTS/systemd-system/etc/." /etc/
 sudo cp -r --no-preserve=ownership "$DOTS/sshd/etc/." /etc/   # keys only, see the file
 sudo sshd -t && sudo systemctl try-reload-or-restart sshd.service
+
+echo "==> PC B packages (pc-b-*, only on hostname archlinux)"
+# A pc-b-* package with etc/ or usr/ is copied to /; any other is stowed into
+# $HOME. A top-level setup.sh runs after the copy. Then every system unit with
+# an [Install] section is enabled. User units (opend.service) stay manual.
+is_pc_b=false
+[ "$(cat /etc/hostname 2>/dev/null)" = archlinux ] && is_pc_b=true
+if $is_pc_b; then
+    for p in "$DOTS"/pc-b-*/; do
+        p=${p%/}
+        if [ -d "$p/etc" ] || [ -d "$p/usr" ]; then
+            for d in etc usr; do
+                if [ -d "$p/$d" ]; then
+                    sudo cp -r --no-preserve=ownership "$p/$d/." "/$d/"
+                fi
+            done
+        else
+            stow -d "$DOTS" -t "$HOME" "${p##*/}"
+        fi
+        if [ -f "$p/setup.sh" ]; then
+            bash "$p/setup.sh"
+        fi
+    done
+fi
 sudo systemctl daemon-reload
 sudo systemctl enable auto-cpufreq.service disable-mic-led.service
+if $is_pc_b; then
+    for u in "$DOTS"/pc-b-*/etc/systemd/system/*; do
+        if grep -q '^\[Install\]' "$u"; then
+            sudo systemctl enable "${u##*/}"
+        fi
+    done
+fi
 
 echo "==> User services"
 # *.wants/ links are gitignored, so enable units explicitly

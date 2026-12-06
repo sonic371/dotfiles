@@ -1,0 +1,51 @@
+#!/usr/bin/env python3
+"""Keep Onboard's layout in sync with fcitx5.
+
+chewing active  -> the 注音 layout
+anything else   -> the plain English layout
+
+(Auto-show being limited to Chrome is handled by onboard-chrome-only.)
+
+Usage: onboard-zhuyin-sync [Compact|"Full Keyboard"]   (default: Compact)
+"""
+import sys
+from gi.repository import Gio, GLib
+
+BASE = sys.argv[1] if len(sys.argv) > 1 else "Compact"
+LAYOUTS = {
+    True:  GLib.get_home_dir() + f"/.local/share/onboard/layouts/{BASE} 注音.onboard",
+    False: f"/usr/share/onboard/layouts/{BASE}.onboard",
+}
+POLL_MS = 200
+
+bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+onboard = Gio.Settings.new("org.onboard")
+last = None
+
+
+def current_im():
+    try:
+        r = bus.call_sync("org.fcitx.Fcitx5", "/controller",
+                          "org.fcitx.Fcitx.Controller1", "CurrentInputMethod",
+                          None, None, Gio.DBusCallFlags.NONE, 500, None)
+        return r.unpack()[0]
+    except GLib.Error:
+        return None  # fcitx5 not running (yet)
+
+
+def tick():
+    global last
+    im = current_im()
+    if im is not None:
+        zhuyin = (im == "chewing")
+        if zhuyin != last:
+            want = LAYOUTS[zhuyin]
+            if onboard.get_string("layout") != want:
+                onboard.set_string("layout", want)
+            last = zhuyin
+    return True
+
+
+tick()
+GLib.timeout_add(POLL_MS, tick)
+GLib.MainLoop().run()

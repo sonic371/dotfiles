@@ -1,0 +1,6 @@
+[Unit]
+Description=Arm RTC wake (08:00 Fri-Sun, 16:00 otherwise) and shut down
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/nightly-shutdown.sh

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Exec=/home/risu/.local/bin/huke-mouse-config-loop
+X-GNOME-Autostart-enabled=true
+NoDisplay=false
+Hidden=false
+Name[zh_TW]=huke mouse config
+Comment[zh_TW]=HUKE T3 Pro pointer speed
+X-GNOME-Autostart-Delay=0

@@ -1,0 +1,11 @@
+[Unit]
+Description=Hotspot health check + auto-restart
+After=NetworkManager.service
+Wants=NetworkManager.service
+
+[Service]
+Type=oneshot
+# SSID + password for rebuilding the profile; root-only, never in git
+EnvironmentFile=-/etc/hotspot-healthcheck.env
+ExecStart=/usr/local/bin/hotspot-healthcheck.sh
+TimeoutStartSec=120

@@ -1,0 +1,8 @@
+[Unit]
+Description=Daily shutdown at 04:00 (arms RTC wake: 08:00 Fri-Sun, 16:00 otherwise)
+
+[Timer]
+OnCalendar=*-*-* 04:00:00
+
+[Install]
+WantedBy=timers.target

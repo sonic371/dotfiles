@@ -1,0 +1,12 @@
+[Unit]
+Description=Run hotspot health check every minute
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=1min
+AccuracySec=5s
+Persistent=false
+Unit=hotspot-healthcheck.service
+
+[Install]
+WantedBy=timers.target

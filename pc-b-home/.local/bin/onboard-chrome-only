@@ -1,0 +1,51 @@
+#!/usr/bin/python
+"""Start Onboard with auto-show limited to certain apps.
+
+Onboard has no per-app auto-show setting, so this wraps the normal
+launcher (/usr/sbin/onboard) and adds one rule to Onboard's own
+"may I pop up?" check: the focused text field must belong to an app in
+ALLOWED_APPS. The check runs inside Onboard at the moment it decides, so
+the Cinnamon menu, panels and other apps never trigger it, even while a
+Chrome window is active.
+
+Everything else (tray icon, manual show/hide, settings) is unchanged.
+If a future Onboard update changes the internals this relies on, the rule
+is skipped and Onboard behaves normally instead of crashing.
+
+Usage: same arguments as `onboard`.
+"""
+import sys
+
+# AT-SPI application names (lowercase prefixes). Chrome apps/PWAs report
+# themselves as "Google Chrome" too.
+ALLOWED_APPS = ("google chrome",)
+
+from Onboard.Exceptions import chain_handler
+sys.excepthook = chain_handler
+
+# Import Onboard's main module FIRST, exactly like /usr/sbin/onboard does.
+# It sets up Onboard's custom logger class; modules imported before that
+# get a plain logger and crash on every focus event.
+from Onboard.OnboardGtk import OnboardGtk as Onboard
+
+try:
+    from Onboard.AutoShow import AutoShow
+
+    _original_can_show = AutoShow.can_show_keyboard
+
+    def can_show_keyboard(self):
+        accessible = getattr(self, "_active_accessible", None)
+        if accessible is not None:
+            try:
+                app = (accessible.get_app_name() or "").lower()
+            except Exception:
+                app = ""
+            if not app.startswith(ALLOWED_APPS):
+                return False
+        return _original_can_show(self)
+
+    AutoShow.can_show_keyboard = can_show_keyboard
+except (ImportError, AttributeError) as ex:
+    print("onboard-chrome-only: per-app rule disabled:", ex, file=sys.stderr)
+
+ob = Onboard()

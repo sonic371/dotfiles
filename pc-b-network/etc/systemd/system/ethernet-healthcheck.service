@@ -1,0 +1,9 @@
+[Unit]
+Description=Ethernet uplink health check + auto-restart
+After=NetworkManager.service
+Wants=NetworkManager.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/ethernet-healthcheck.sh
+TimeoutStartSec=120

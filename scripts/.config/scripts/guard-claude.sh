@@ -60,8 +60,12 @@ case "$tool" in
         # so they stay allowed: that's how to check a key is set (grep -q '^API_KEY=.' .env).
         READERS='cat|tac|nl|head|tail|less|more|bat|grep|egrep|fgrep|rg|sed|awk|cut|sort|uniq|diff|strings|xxd|od|hexdump|base64|jq|yq|python[0-9.]*|perl|ruby|node|curl'
         quiet=$(sed -E "s/${B}grep[[:space:]]+-[[:alpha:]]*[qc][[:alpha:]]*([[:space:]]|$)/\1QUIETGREP\2/g" <<<"$cmd")
-        grep -qE "${B}($READERS)$E" <<<"$quiet" && is_secret "$cmd" &&
-            decide deny "this may print a secret file (CLAUDE.md: never print .env, keys, credentials). To check a key is set: grep -q '^NAME=.' file && echo set"
+        # Per command piece (split at ; & and newlines): a reader and a secret name must meet
+        # in the same piece, so a secret's name in text (a README row) or next to grep -q passes.
+        while IFS= read -r seg; do
+            grep -qE "${B}($READERS)$E" <<<"$seg" && is_secret "$seg" &&
+                decide deny "this may print a secret file (CLAUDE.md: never print .env, keys, credentials). To check a key is set: grep -q '^NAME=.' file && echo set"
+        done < <(tr ';&' '\n\n' <<<"$quiet")
         ;;
 esac
 exit 0

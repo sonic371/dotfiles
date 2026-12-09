@@ -64,6 +64,14 @@ t pass Bash 'cat .gitignore'
 t pass Bash 'cat environment.yml'
 t pass Read /home/wade/repos/stocktools/.env.example
 t pass Read /x/keyboard.md
+t pass Bash "python3 - <<'EOF'
+row='Client: makes ~/.ssh/id_ed25519 (your passphrase)'
+EOF
+git diff README.md | head"
+t pass Bash "grep -rn KEY src | head; grep -q '^KEY=.' .env && echo set"
+t pass Bash 'cp .env /tmp/x/ 2>/dev/null; python3 -m pytest -q | tail -1'
+t deny Bash "ls; grep -E '^A_(B|C)' .env | sed 's/=.*//'"
+t deny Bash 'x=$(grep DATA .env | cut -d= -f2-)'
 echo "== what the phone guard blocks but the PC allows"
 t pass Bash 'make -j8'
 t pass Bash 'uv pip install lxml'

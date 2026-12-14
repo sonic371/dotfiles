@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+# firewatch tail: print new lines of firewatch's out.log (written by `firewatch run`) for Claude's
+# Monitor. The read position is saved in tail.pos after each batch, so the next reader (after a
+# 30-min Monitor re-arm) resumes there: nothing dropped, nothing repeated. A new out.log (new ET
+# day) is read from its start. Says "FW DOWN" when the `firewatch run` runner isn't running
+# (repeated every 5 min while down), since a dead firewatch otherwise looks like a quiet market.
+import os
+import time
+
+FW = os.path.expanduser("~/.cache/firewatch")
+LOG, POS, PID = FW + "/out.log", FW + "/tail.pos", FW + "/fw.pid"
+DOWN_REPEAT = 300
+
+
+def runner_up():
+    try:
+        os.kill(int(open(PID).read()), 0)
+        return True
+    except Exception:
+        return False
+
+
+def load_pos():
+    try:
+        ino, off = open(POS).read().split()
+        return int(ino), int(off)
+    except Exception:
+        return None
+
+
+def save_pos(pos):
+    with open(POS, "w") as p:
+        p.write(f"{pos[0]} {pos[1]}")
+
+
+pos = load_pos()
+if pos is None and os.path.exists(LOG):   # first reader ever: only lines from now on
+    st = os.stat(LOG)
+    pos = (st.st_ino, st.st_size)
+    save_pos(pos)
+f, down_said = None, 0.0
+while True:
+    try:
+        st = os.stat(LOG)
+    except FileNotFoundError:
+        st = None
+    if st:
+        if f is None or os.fstat(f.fileno()).st_ino != st.st_ino:
+            f = open(LOG, "rb")
+            if pos and pos[0] == st.st_ino and pos[1] <= st.st_size:
+                f.seek(pos[1])
+        elif f.tell() > st.st_size:   # truncated
+            f.seek(0)
+        lines = []
+        while True:
+            line = f.readline()
+            if not line.endswith(b"\n"):   # nothing more, or a line still being written
+                f.seek(-len(line), 1)
+                break
+            lines.append(line)
+        if lines:
+            os.write(1, b"".join(lines))
+            pos = (st.st_ino, f.tell())
+            save_pos(pos)
+    if runner_up():
+        down_said = 0.0
+    elif time.time() - down_said >= DOWN_REPEAT:
+        print("FW DOWN: firewatch is not running (start it: `firewatch`)", flush=True)
+        down_said = time.time()
+    time.sleep(0.5)

@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# firewatch [stop|status|run|tail]: stocktools' firewatch.py kept running on the PC (port of the
+# phone's termux-kits `firewatch` / `browser fw` / `browser fwtail`).
+#   firewatch         start it in tmux window 'fw' (first tmux session, or a new detached one)
+#   firewatch stop    kill that window
+#   firewatch status  running or not
+#   firewatch run     the loop the window runs: restarts firewatch.py if it exits, output to
+#                     ~/.cache/firewatch/out.log (an earlier ET day's log kept as out-DATE.log)
+#   firewatch tail    follow out.log for Claude's Monitor, resuming where the last reader stopped
+#                     (fwtail), so a 30-min Monitor re-arm restarts only the reader, not firewatch:
+#                     its state (price history, rows seen, moomoo link) lasts the whole session.
+# Needs `scanner` (Brave with CDP on :9222, DTS tab open).
+set -u
+FW=$HOME/.cache/firewatch ST=$HOME/.local/src/stocktools
+
+window() { tmux list-windows -a -F '#S:#W' 2>/dev/null | grep -m1 ':fw$'; }
+
+case "${1:-}" in
+"")
+    if w=$(window); then echo "firewatch already running (tmux window $w)"; exit 0; fi
+    # the sleep keeps the window open long enough to read why it ended
+    cmd="$0 run; sleep 60"
+    if s=$(tmux list-sessions -F '#S' 2>/dev/null | head -1) && [ -n "$s" ]; then
+        tmux new-window -d -t "$s:" -n fw "$cmd"
+    else
+        tmux new-session -d -s fw -n fw "$cmd"
+    fi
+    echo "firewatch starting in tmux window 'fw'" ;;
+stop)
+    if w=$(window); then tmux kill-window -t "$w" && echo "firewatch stopped"; else echo "firewatch not running"; fi ;;
+status)
+    if w=$(window); then echo "running (tmux window $w)"; else echo "not running"; exit 1; fi ;;
+run)
+    mkdir -p "$FW"
+    # match only a python running firewatch.py, not a shell line that mentions it
+    if pgrep -f '^[^ ]*python[^ ]* (-u )?firewatch\.py' >/dev/null; then echo "firewatch is already running"; exit 1; fi
+    echo $$ > "$FW/fw.pid"
+    while :; do
+        if [ -s "$FW/out.log" ]; then
+            old=$(TZ=America/New_York date -r "$FW/out.log" +%F)
+            [ "$old" = "$(TZ=America/New_York date +%F)" ] || mv "$FW/out.log" "$FW/out-$old.log"
+        fi
+        (cd "$ST" && .venv/bin/python -u firewatch.py) 2>>"$FW/errors.log" | tee -a "$FW/out.log"
+        echo "watcher: firewatch exited (rc ${PIPESTATUS[0]}) $(TZ=America/New_York date +%H:%M:%S) ET; restarting in 10 s" |
+            tee -a "$FW/out.log"
+        sleep 10
+    done ;;
+tail)
+    exec python3 -u "$(dirname "$(readlink -f "$0")")/fwtail" ;;
+*)
+    sed -n '2,11p' "$0"; exit 1 ;;
+esac
